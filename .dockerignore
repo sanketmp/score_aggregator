@@ -1,0 +1,9 @@
+node_modules
+data
+.git
+.gitignore
+*.db
+*.db-wal
+*.db-shm
+*.md
+.DS_Store

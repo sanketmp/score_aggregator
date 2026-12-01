@@ -1,0 +1,17 @@
+{
+  "name": "live-match-aggregator",
+  "version": "1.0.0",
+  "description": "Live cricket match data aggregator: ingests one match from a push provider and a poll provider, serves one client view.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": "^22.13.0 || >=23.4.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "provider:b": "node mocks/poll-provider.js",
+    "provider:a": "node mocks/push-generator.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

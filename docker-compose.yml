@@ -1,0 +1,58 @@
+name: live-match-aggregator
+
+services:
+  # Provider B: the mock POLL provider. The aggregator pulls from it.
+  # STEP_MODE=auto walks its scripted timeline (new score -> unchanged -> 503 ->
+  # stale -> recovery -> correction) on a timer, so `docker compose up` alone
+  # exercises every poll case. Tests use STEP_MODE=manual instead.
+  provider-b:
+    build: .
+    command: ["node", "mocks/poll-provider.js"]
+    environment:
+      PORT: "4001"
+      STEP_MODE: "auto"
+      STEP_MS: "6000"
+    ports:
+      - "4001:4001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+
+  # The aggregator: webhook ingest + poller + client read API.
+  aggregator:
+    build: .
+    depends_on:
+      provider-b:
+        condition: service_healthy
+    environment:
+      PORT: "3000"
+      DB_PATH: "/app/data/aggregator.db"
+      PROVIDER_B_URL: "http://provider-b:4001"
+      PROVIDER_PRECEDENCE: "provider-a,provider-b"
+      POLL_INTERVAL_MS: "2000"
+    ports:
+      - "3000:3000"
+    volumes:
+      # Named volume: `docker compose restart aggregator` (or down + up without
+      # -v) keeps the database, which is the restart-safety demo in the README.
+      - aggregator-data:/app/data
+
+  # Provider A: the mock PUSH generator. Plays its deterministic timeline into
+  # the aggregator's webhook, then exits 0. Re-run it any time with
+  # `docker compose run --rm provider-a`.
+  provider-a:
+    build: .
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    command: ["node", "mocks/push-generator.js", "--scenario", "demo"]
+    environment:
+      WEBHOOK_URL: "http://aggregator:3000/webhooks/provider-a"
+      EVENT_DELAY_MS: "400"
+    restart: "no"
+
+volumes:
+  aggregator-data:
